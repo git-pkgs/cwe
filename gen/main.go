@@ -43,6 +43,8 @@ type entry struct {
 type catalog struct {
 	Weaknesses []weakness `xml:"Weaknesses>Weakness"`
 	Categories []category `xml:"Categories>Category"`
+	// CWE 5.0 (schema v8) moved the View-1400 buckets from Categories to Groupings.
+	Groupings []category `xml:"Groupings>Grouping"`
 }
 
 type weakness struct {
@@ -86,7 +88,7 @@ func run(out string) error {
 	}
 
 	catOf := map[string]string{}
-	for _, c := range cat.Categories {
+	for _, c := range append(cat.Categories, cat.Groupings...) {
 		label, ok := strings.CutPrefix(c.Name, "Comprehensive Categorization: ")
 		if !ok {
 			continue
