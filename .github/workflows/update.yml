@@ -5,13 +5,14 @@ on:
     - cron: '0 6 1 * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       # persist-credentials is intentionally left at its default (true): the
       # later `git push` needs the token in .git/config. The only code that
@@ -48,3 +49,28 @@ jobs:
             --title "Update CWE catalogue ($n entries)" \
             --body "Regenerated from ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} against cwec_latest.xml.zip." \
             --base main --head update-cwe-catalogue || true
+
+  report:
+    needs: update
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          TITLE: ${{ github.workflow }} workflow is failing
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          issue=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' | head -n1)
+          if [ "$FAILED" != true ]; then
+            if [ -n "$issue" ]; then gh issue close "$issue" --comment "Passing again: $RUN_URL"; fi
+          elif [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body "Scheduled run failed: $RUN_URL"
+          fi
