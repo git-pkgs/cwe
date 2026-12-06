@@ -48,7 +48,8 @@ jobs:
           gh pr create \
             --title "Update CWE catalogue ($n entries)" \
             --body "Regenerated from ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} against cwec_latest.xml.zip." \
-            --base main --head update-cwe-catalogue || true
+            --base main --head update-cwe-catalogue \
+            || [ "$(gh pr list --head update-cwe-catalogue --state open --json number --jq length)" -gt 0 ]
 
   report:
     needs: update
